@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Patrimoine</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f1117; color: #e8e6e0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+
+    .tabs { display: flex; border-bottom: 0.5px solid rgba(255,255,255,0.08); padding: 0 2rem; background: #0f1117; position: sticky; top: 0; z-index: 10; }
+    .tab { padding: 1rem 1.25rem; font-size: 13px; color: #7a7d8a; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -0.5px; transition: color 0.2s; }
+    .tab:hover { color: #e8e6e0; }
+    .tab.active { color: #5DCAA5; border-bottom-color: #5DCAA5; }
+
+    .page { display: none; padding: 2rem; }
+    .page.active { display: block; }
+
+    h1 { font-size: 20px; font-weight: 500; }
+    .subtitle { font-size: 13px; color: #7a7d8a; margin-top: 4px; }
+    .badge { font-size: 11px; color: #5DCAA5; background: rgba(93,202,165,0.1); padding: 4px 12px; border-radius: 20px; border: 0.5px solid rgba(93,202,165,0.25); white-space: nowrap; }
+    header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 2rem; gap: 1rem; }
+    .section-label { font-size: 11px; color: #7a7d8a; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+    .kpi { background: #1a1d27; border: 0.5px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem 1.1rem; }
+    .kpi.amber { background: #1e1a0e; border-color: rgba(239,159,39,0.2); }
+    .kpi-label { font-size: 11px; color: #7a7d8a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .kpi-value { font-size: 22px; font-weight: 500; line-height: 1; }
+    .kpi-sub { font-size: 11px; margin-top: 6px; color: #7a7d8a; }
+    .kpi-sub.pos { color: #5DCAA5; }
+    .kpi-sub.warn { color: #EF9F27; }
+    .charts-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .card { background: #1a1d27; border: 0.5px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1.25rem; margin-bottom: 12px; }
+    .card-title { font-size: 11px; color: #7a7d8a; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 1rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 11px; color: #7a7d8a; }
+    .leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: 1px; }
+    .chart-wrap { position: relative; width: 100%; }
+
+    /* Saisie */
+    .saisie-section { margin-bottom: 2rem; }
+    .saisie-section h2 { font-size: 13px; font-weight: 500; color: #e8e6e0; margin-bottom: 1rem; padding-bottom: 8px; border-bottom: 0.5px solid rgba(255,255,255,0.07); }
+    .saisie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 11px; color: #7a7d8a; }
+    .field input { background: #1a1d27; border: 0.5px solid rgba(255,255,255,0.12); border-radius: 8px; color: #e8e6e0; font-size: 14px; padding: 8px 12px; outline: none; transition: border-color 0.2s; -moz-appearance: textfield; }
+    .field input::-webkit-outer-spin-button,
+    .field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .field input:focus { border-color: rgba(93,202,165,0.5); }
+    .field input.neg { color: #f09595; }
+
+    table.rev-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.rev-table th { font-size: 11px; color: #7a7d8a; font-weight: 400; text-align: center; padding: 6px 8px; border-bottom: 0.5px solid rgba(255,255,255,0.07); }
+    table.rev-table th:first-child { text-align: left; }
+    table.rev-table td { padding: 5px 8px; text-align: center; }
+    table.rev-table td:first-child { text-align: left; color: #7a7d8a; font-size: 12px; }
+    table.rev-table input { background: #13151e; border: 0.5px solid rgba(255,255,255,0.08); border-radius: 6px; color: #e8e6e0; font-size: 12px; padding: 5px 8px; width: 80px; text-align: right; outline: none; -moz-appearance: textfield; }
+    table.rev-table input::-webkit-outer-spin-button,
+    table.rev-table input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    table.rev-table input:focus { border-color: rgba(93,202,165,0.4); }
+    table.rev-table tr.total-row td { color: #5DCAA5; font-weight: 500; border-top: 0.5px solid rgba(255,255,255,0.07); padding-top: 8px; }
+
+    .btn-update { background: rgba(93,202,165,0.12); border: 0.5px solid rgba(93,202,165,0.35); color: #5DCAA5; font-size: 13px; padding: 10px 24px; border-radius: 8px; cursor: pointer; transition: background 0.2s; margin-top: 1.5rem; }
+    .btn-update:hover { background: rgba(93,202,165,0.2); }
+    .notice { font-size: 11px; color: #7a7d8a; margin-top: 8px; }
+
+    @media (max-width: 700px) {
+      .charts-grid { grid-template-columns: 1fr; }
+      .page { padding: 1rem; }
+      .tabs { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('dashboard')">Dashboard</div>
+  <div class="tab" onclick="showTab('saisie')">Saisie des données</div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <header>
+    <div>
+      <h1>Tableau de bord patrimoine</h1>
+      <p class="subtitle" id="date-label">Situation au 24 mai 2026</p>
+    </div>
+    <span class="badge">Actif</span>
+  </header>
+
+  <p class="section-label">Actifs financiers productifs</p>
+  <div class="kpi-grid" style="margin-bottom:1.5rem;">
+    <div class="kpi">
+      <div class="kpi-label">Patrimoine financier</div>
+      <div class="kpi-value" id="kpi-patfin">—</div>
+      <div class="kpi-sub">Hors actifs non-financiers</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Revenus dernière année</div>
+      <div class="kpi-value" id="kpi-rev-last">—</div>
+      <div class="kpi-sub pos" id="kpi-rev-evol">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Revenus année en cours</div>
+      <div class="kpi-value" id="kpi-rev-cur">—</div>
+      <div class="kpi-sub">En cours d'année</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label" id="kpi-rend-label">Rendement</div>
+      <div class="kpi-value" id="kpi-rend">—</div>
+      <div class="kpi-sub pos">Sur base productive</div>
+    </div>
+  </div>
+
+  <p class="section-label">Actifs non-financiers</p>
+  <div class="kpi-grid" style="margin-bottom:2rem;">
+    <div class="kpi amber">
+      <div class="kpi-label" id="kpi-nonfin-label">Bien de valeur</div>
+      <div class="kpi-value" id="kpi-nonfin-val">—</div>
+      <div class="kpi-sub warn">Illiquide · non-productif</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Patrimoine total brut</div>
+      <div class="kpi-value" id="kpi-total">—</div>
+      <div class="kpi-sub">Financier + non-financier</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Part non-financière</div>
+      <div class="kpi-value" id="kpi-part-nonfin">—</div>
+      <div class="kpi-sub warn">Du patrimoine total</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title">Revenus annuels par poste (€)</div>
+      <div class="legend">
+        <span><span class="leg-dot" style="background:#534AB7"></span>PEA</span>
+        <span><span class="leg-dot" style="background:#1D9E75"></span>CORUM</span>
+        <span><span class="leg-dot" style="background:#378ADD"></span>Livret A / PEL</span>
+        <span><span class="leg-dot" style="background:#5DCAA5"></span>Assurance Vie</span>
+        <span><span class="leg-dot" style="background:#D4537E"></span>Autres</span>
+      </div>
+      <div class="chart-wrap" style="height:220px;"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Répartition financière (hors non-financier)</div>
+      <div class="chart-wrap" style="height:250px;"><canvas id="donut"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Évolution du rendement annuel</div>
+    <div class="chart-wrap" style="height:120px;"><canvas id="lineChart"></canvas></div>
+  </div>
+</div>
+
+<!-- SAISIE -->
+<div id="page-saisie" class="page">
+  <header>
+    <div>
+      <h1>Saisie des données</h1>
+      <p class="subtitle">Modifie tes chiffres, le dashboard se met à jour automatiquement</p>
+    </div>
+  </header>
+
+  <div class="saisie-section">
+    <h2>Patrimoine actuel (€)</h2>
+    <div class="saisie-grid">
+      <div class="field"><label>PEA</label><input type="number" id="p-pea" value="39536.77"></div>
+      <div class="field"><label>SCPI (CORUM, Iroko, etc.)</label><input type="number" id="p-scpi" value="13956.86"></div>
+      <div class="field"><label>Livret A</label><input type="number" id="p-livreta" value="16000"></div>
+      <div class="field"><label>LEP</label><input type="number" id="p-lep" value="10277"></div>
+      <div class="field"><label>CTO</label><input type="number" id="p-cto" value="2171.94"></div>
+      <div class="field"><label>PEE</label><input type="number" id="p-pee" value="2381.49"></div>
+      <div class="field"><label>Bricks</label><input type="number" id="p-bricks" value="1433.92"></div>
+      <div class="field"><label>Crowdfunding</label><input type="number" id="p-crowd" value="1000"></div>
+      <div class="field"><label>Linxea</label><input type="number" id="p-linxea" value="337.11"></div>
+      <div class="field"><label>Crowdlanding</label><input type="number" id="p-crowdl" value="53.24"></div>
+    </div>
+  </div>
+
+  <div class="saisie-section">
+    <h2>Actif non-financier</h2>
+    <div class="saisie-grid">
+      <div class="field"><label>Nom (ex: Rolex, voiture…)</label><input type="text" id="nonfin-nom" value="Rolex"></div>
+      <div class="field"><label>Valeur estimée (€)</label><input type="number" id="nonfin-val" value="7650"></div>
+    </div>
+  </div>
+
+  <div class="saisie-section">
+    <h2>Revenus par poste et par année (€)</h2>
+    <div class="card" style="overflow-x:auto;">
+      <table class="rev-table">
+        <thead>
+          <tr>
+            <th>Poste</th>
+            <th id="th-y1">2022</th>
+            <th id="th-y2">2023</th>
+            <th id="th-y3">2024</th>
+            <th id="th-y4">2025</th>
+            <th id="th-y5">2026*</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>PEA</td><td><input type="number" id="r-pea-0" value="626.56"></td><td><input type="number" id="r-pea-1" value="1161.29"></td><td><input type="number" id="r-pea-2" value="787.33"></td><td><input type="number" id="r-pea-3" value="4821.60"></td><td><input type="number" id="r-pea-4" value="477.07"></td></tr>
+          <tr><td>CORUM</td><td><input type="number" id="r-cor-0" value="218.48"></td><td><input type="number" id="r-cor-1" value="255.21"></td><td><input type="number" id="r-cor-2" value="264.64"></td><td><input type="number" id="r-cor-3" value="276.50"></td><td><input type="number" id="r-cor-4" value="118.66"></td></tr>
+          <tr><td>Livret A / PEL</td><td><input type="number" id="r-liv-0" value="357"></td><td><input type="number" id="r-liv-1" value="532.21"></td><td><input type="number" id="r-liv-2" value="0"></td><td><input type="number" id="r-liv-3" value="431.09"></td><td><input type="number" id="r-liv-4" value="165.74"></td></tr>
+          <tr><td>Assurance Vie</td><td><input type="number" id="r-av-0" value="0"></td><td><input type="number" id="r-av-1" value="0"></td><td><input type="number" id="r-av-2" value="128.43"></td><td><input type="number" id="r-av-3" value="134.77"></td><td><input type="number" id="r-av-4" value="113.09"></td></tr>
+          <tr><td>Autres</td><td><input type="number" id="r-aut-0" value="73.61"></td><td><input type="number" id="r-aut-1" value="3.58"></td><td><input type="number" id="r-aut-2" value="782.63"></td><td><input type="number" id="r-aut-3" value="443.99"></td><td><input type="number" id="r-aut-4" value="202.76"></td></tr>
+          <tr class="total-row"><td>Total</td><td id="tot-0">—</td><td id="tot-1">—</td><td id="tot-2">—</td><td id="tot-3">—</td><td id="tot-4">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="saisie-section">
+    <h2>Rendements annuels (%)</h2>
+    <div class="saisie-grid">
+      <div class="field"><label>2022 (%)</label><input type="number" id="rend-0" value="2.50" step="0.01"></div>
+      <div class="field"><label>2023 (%)</label><input type="number" id="rend-1" value="3.31" step="0.01"></div>
+      <div class="field"><label>2024 (%)</label><input type="number" id="rend-2" value="3.03" step="0.01"></div>
+      <div class="field"><label>2025 (%)</label><input type="number" id="rend-3" value="7.01" step="0.01"></div>
+      <div class="field"><label>2026* (%)</label><input type="number" id="rend-4" value="1.24" step="0.01"></div>
+    </div>
+  </div>
+
+  <button class="btn-update" onclick="updateAll()">Mettre à jour le dashboard</button>
+  <p class="notice">Les modifications sont perdues si tu fermes la page. Pense à réuploader le fichier sur GitHub après chaque mise à jour.</p>
+</div>
+
+<script>
+const YEARS = ['2022','2023','2024','2025','2026*'];
+const COLORS_BAR = ['#534AB7','#1D9E75','#378ADD','#5DCAA5','#D4537E'];
+const COLORS_DONUT = ['#534AB7','#1D9E75','#378ADD','#5DCAA5','#EF9F27','#D4537E','#7F77DD','#85B7EB','#AFA9EC','#888780'];
+const grid = 'rgba(255,255,255,0.05)', tick = '#7a7d8a';
+const tooltip = { backgroundColor:'#1a1d27', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, titleColor:'#e8e6e0', bodyColor:'#7a7d8a' };
+const fmt = v => v.toLocaleString('fr-FR', {minimumFractionDigits:0, maximumFractionDigits:0}) + ' €';
+
+function v(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function txt(id) { return document.getElementById(id).value || ''; }
+
+let barChart, donutChart, lineChart;
+
+function buildCharts() {
+  barChart = new Chart(document.getElementById('barChart'), {
+    type:'bar',
+    data:{ labels:YEARS, datasets:[
+      {label:'PEA',data:[0,0,0,0,0],backgroundColor:'#534AB7'},
+      {label:'CORUM',data:[0,0,0,0,0],backgroundColor:'#1D9E75'},
+      {label:'Livret A / PEL',data:[0,0,0,0,0],backgroundColor:'#378ADD'},
+      {label:'Assurance Vie',data:[0,0,0,0,0],backgroundColor:'#5DCAA5'},
+      {label:'Autres',data:[0,0,0,0,0],backgroundColor:'#D4537E'}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{...tooltip, callbacks:{label:c=>' '+c.dataset.label+': '+c.parsed.y.toLocaleString('fr-FR',{maximumFractionDigits:0})+' €'}}},
+      scales:{
+        x:{stacked:true,ticks:{color:tick,font:{size:11}},grid:{color:grid},border:{color:'transparent'}},
+        y:{stacked:true,ticks:{color:tick,font:{size:11},callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v},grid:{color:grid},border:{color:'transparent'}}
+      }
+    }
+  });
+
+  donutChart = new Chart(document.getElementById('donut'), {
+    type:'doughnut',
+    data:{
+      labels:['PEA','SCPI','Livret A','LEP','CTO','PEE','Bricks','Crowdfunding','Linxea','Crowdlanding'],
+      datasets:[{data:[0,0,0,0,0,0,0,0,0,0],backgroundColor:COLORS_DONUT,borderWidth:0,hoverOffset:4}]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'66%',
+      plugins:{
+        legend:{display:true,position:'right',labels:{color:tick,font:{size:10},boxWidth:8,boxHeight:8,padding:6}},
+        tooltip:{...tooltip, callbacks:{label:c=>' '+c.label+': '+c.parsed.toLocaleString('fr-FR',{maximumFractionDigits:0})+' €'}}
+      }
+    }
+  });
+
+  lineChart = new Chart(document.getElementById('lineChart'), {
+    type:'line',
+    data:{labels:YEARS, datasets:[{label:'Rendement',data:[0,0,0,0,0],borderColor:'#5DCAA5',backgroundColor:'rgba(93,202,165,0.08)',borderWidth:2,pointBackgroundColor:'#5DCAA5',pointRadius:4,fill:true,tension:0.4}]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{...tooltip, callbacks:{label:c=>' Rendement : '+c.parsed.y.toFixed(2)+' %'}}},
+      scales:{
+        x:{ticks:{color:tick,font:{size:11}},grid:{color:grid},border:{color:'transparent'}},
+        y:{min:0,ticks:{color:tick,font:{size:11},callback:v=>v.toFixed(1)+'%'},grid:{color:grid},border:{color:'transparent'}}
+      }
+    }
+  });
+}
+
+function updateAll() {
+  const patIds = ['p-pea','p-scpi','p-livreta','p-lep','p-cto','p-pee','p-bricks','p-crowd','p-linxea','p-crowdl'];
+  const revIds = [['r-pea','r-cor','r-liv','r-av','r-aut']];
+  const patVals = patIds.map(id => v(id));
+  const patFin = patVals.reduce((a,b)=>a+b,0);
+  const nonFinVal = v('nonfin-val');
+  const nonFinNom = txt('nonfin-nom');
+  const total = patFin + nonFinVal;
+  const partNonFin = total > 0 ? (nonFinVal / total * 100) : 0;
+
+  document.getElementById('kpi-patfin').textContent = fmt(patFin);
+  document.getElementById('kpi-nonfin-label').textContent = nonFinNom || 'Bien de valeur';
+  document.getElementById('kpi-nonfin-val').textContent = fmt(nonFinVal);
+  document.getElementById('kpi-total').textContent = fmt(total);
+  document.getElementById('kpi-part-nonfin').textContent = partNonFin.toFixed(1) + ' %';
+
+  const prefixes = ['r-pea','r-cor','r-liv','r-av','r-aut'];
+  const revByPoste = prefixes.map(p => YEARS.map((_,i) => v(p+'-'+i)));
+  const totalsByYear = YEARS.map((_,i) => prefixes.reduce((sum,p) => sum + v(p+'-'+i), 0));
+
+  YEARS.forEach((_,i) => {
+    const el = document.getElementById('tot-'+i);
+    if(el) el.textContent = totalsByYear[i].toLocaleString('fr-FR',{maximumFractionDigits:0}) + ' €';
+  });
+
+  const lastFullIdx = 3;
+  const curIdx = 4;
+  const revLast = totalsByYear[lastFullIdx];
+  const revPrev = totalsByYear[lastFullIdx - 1];
+  const revCur = totalsByYear[curIdx];
+  const evol = revPrev > 0 ? ((revLast - revPrev) / revPrev * 100) : 0;
+
+  document.getElementById('kpi-rev-last').textContent = fmt(revLast);
+  document.getElementById('kpi-rev-evol').textContent = (evol >= 0 ? '↑ +' : '↓ ') + Math.abs(evol).toFixed(0) + '% vs année précédente';
+  document.getElementById('kpi-rev-evol').className = 'kpi-sub ' + (evol >= 0 ? 'pos' : '');
+  document.getElementById('kpi-rev-cur').textContent = fmt(revCur);
+
+  const rend = YEARS.map((_,i) => v('rend-'+i));
+  const rendLast = rend[lastFullIdx];
+  document.getElementById('kpi-rend-label').textContent = 'Rendement ' + YEARS[lastFullIdx];
+  document.getElementById('kpi-rend').textContent = rendLast.toFixed(2) + ' %';
+
+  barChart.data.datasets.forEach((ds,i) => { ds.data = revByPoste[i]; });
+  barChart.update();
+
+  donutChart.data.datasets[0].data = patVals;
+  donutChart.update();
+
+  lineChart.data.datasets[0].data = rend;
+  lineChart.options.scales.y.max = Math.max(...rend) * 1.2;
+  lineChart.update();
+
+  const now = new Date();
+  document.getElementById('date-label').textContent = 'Mise à jour le ' + now.toLocaleDateString('fr-FR', {day:'numeric',month:'long',year:'numeric'});
+
+  showTab('dashboard');
+}
+
+function showTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => { if(t.textContent.toLowerCase().includes(name === 'dashboard' ? 'dash' : 'saisie')) t.classList.add('active'); });
+}
+
+buildCharts();
+updateAll();
+</script>
+</body>
+</html>
